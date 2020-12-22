@@ -1,4 +1,5 @@
 import argparse
+import sys
 from pathlib import Path
  
 from pit.repository import init_repository, find_repo
@@ -39,7 +40,7 @@ def main():
     elif args.command == "cat-file":
         gitdir = find_repo()
         _, content = read_object(gitdir, args.sha)
-        print(content.decode())
+        sys.stdout.buffer.write(content)
  
  
 if __name__ == "__main__":
