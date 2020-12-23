@@ -44,3 +44,16 @@ def write_commit(gitdir, tree_sha, parent, message, author):
     lines.append(message)
     data = "\n".join(lines).encode() + b"\n"
     return hash_object(data, obj_type="commit", write=True, gitdir=gitdir)
+ 
+ 
+def parse_commit(data):
+    lines = data.decode().split("\n")
+    info = {}
+    i = 0
+    while i < len(lines) and lines[i]:
+        key, value = lines[i].split(" ", 1)
+        info[key] = value
+        i += 1
+    # blank line separates headers from body
+    info["message"] = "\n".join(lines[i + 1:]).strip()
+    return info

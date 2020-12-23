@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
  
 from pit.repository import init_repository, find_repo, get_head_commit, update_head
-from pit.objects import hash_object, read_object, build_tree, write_commit
+from pit.objects import hash_object, read_object, build_tree, write_commit, parse_commit
 from pit.index import add_file, read_index
  
  
@@ -24,6 +24,8 @@ def main():
     add_p.add_argument("files", nargs="+")
  
     sub.add_parser("commit").add_argument("-m", required=True)
+ 
+    sub.add_parser("log")
  
     args = parser.parse_args()
     if args.command is None:
@@ -65,6 +67,17 @@ def main():
         sha = write_commit(gitdir, tree_sha, parent, args.m, author)
         update_head(gitdir, sha)
         print(f"[{sha[:7]}] {args.m}")
+ 
+    elif args.command == "log":
+        gitdir = find_repo()
+        sha = get_head_commit(gitdir)
+        while sha:
+            _, data = read_object(gitdir, sha)
+            commit = parse_commit(data)
+            print(f"commit {sha}")
+            print(f"Author: {commit['author']}")
+            print(f"\n    {commit['message']}\n")
+            sha = commit.get("parent")
  
  
 if __name__ == "__main__":
