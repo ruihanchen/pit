@@ -4,6 +4,7 @@ from pathlib import Path
  
 from pit.repository import init_repository, find_repo
 from pit.objects import hash_object, read_object
+from pit.index import add_file
  
  
 def main():
@@ -18,6 +19,9 @@ def main():
  
     cf = sub.add_parser("cat-file")
     cf.add_argument("sha")
+ 
+    add_p = sub.add_parser("add")
+    add_p.add_argument("files", nargs="+")
  
     args = parser.parse_args()
     if args.command is None:
@@ -41,6 +45,11 @@ def main():
         gitdir = find_repo()
         _, content = read_object(gitdir, args.sha)
         sys.stdout.buffer.write(content)
+ 
+    elif args.command == "add":
+        gitdir = find_repo()
+        for f in args.files:
+            add_file(gitdir, Path.cwd(), f)
  
  
 if __name__ == "__main__":
