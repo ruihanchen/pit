@@ -1,4 +1,5 @@
 import hashlib
+import time
 import zlib
 from pathlib import Path
  
@@ -23,3 +24,23 @@ def read_object(gitdir, sha):
     obj_type = raw[:nul].decode().split()[0]
     content = raw[nul + 1:]
     return obj_type, content
+ 
+ 
+def build_tree(gitdir, entries):
+    data = b""
+    for name, sha in entries:
+        data += f"100644 {name}\0".encode() + bytes.fromhex(sha)
+    return hash_object(data, obj_type="tree", write=True, gitdir=gitdir)
+ 
+ 
+def write_commit(gitdir, tree_sha, parent, message, author):
+    timestamp = int(time.time())
+    lines = [f"tree {tree_sha}"]
+    if parent:
+        lines.append(f"parent {parent}")
+    lines.append(f"author {author} {timestamp} +0000")
+    lines.append(f"committer {author} {timestamp} +0000")
+    lines.append("")
+    lines.append(message)
+    data = "\n".join(lines).encode() + b"\n"
+    return hash_object(data, obj_type="commit", write=True, gitdir=gitdir)

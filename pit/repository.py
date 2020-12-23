@@ -26,3 +26,21 @@ def find_repo(path=None):
         print("fatal: not a pit repository")
         raise SystemExit(1)
     return gitdir
+ 
+ 
+def get_head_ref(gitdir):
+    head = (gitdir / "HEAD").read_text().strip()
+    return head[5:]  # "ref: refs/heads/master"
+ 
+ 
+def get_head_commit(gitdir):
+    ref = get_head_ref(gitdir)
+    ref_path = gitdir / ref
+    if not ref_path.exists():
+        return None
+    return ref_path.read_text().strip()
+ 
+ 
+def update_head(gitdir, sha):
+    ref = get_head_ref(gitdir)
+    (gitdir / ref).write_text(sha + "\n")

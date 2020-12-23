@@ -2,9 +2,9 @@ import argparse
 import sys
 from pathlib import Path
  
-from pit.repository import init_repository, find_repo
-from pit.objects import hash_object, read_object
-from pit.index import add_file
+from pit.repository import init_repository, find_repo, get_head_commit, update_head
+from pit.objects import hash_object, read_object, build_tree, write_commit
+from pit.index import add_file, read_index
  
  
 def main():
@@ -22,6 +22,8 @@ def main():
  
     add_p = sub.add_parser("add")
     add_p.add_argument("files", nargs="+")
+ 
+    sub.add_parser("commit").add_argument("-m", required=True)
  
     args = parser.parse_args()
     if args.command is None:
@@ -50,6 +52,19 @@ def main():
         gitdir = find_repo()
         for f in args.files:
             add_file(gitdir, Path.cwd(), f)
+ 
+    elif args.command == "commit":
+        gitdir = find_repo()
+        entries = read_index(gitdir)
+        if not entries:
+            print("nothing to commit")
+            raise SystemExit(0)
+        tree_sha = build_tree(gitdir, entries.items())
+        parent = get_head_commit(gitdir)
+        author = "Ruihan Chen <ruihanchen@berkeley.edu>"
+        sha = write_commit(gitdir, tree_sha, parent, args.m, author)
+        update_head(gitdir, sha)
+        print(f"[{sha[:7]}] {args.m}")
  
  
 if __name__ == "__main__":
