@@ -3,7 +3,8 @@ import sys
 from pathlib import Path
  
 from pit.repository import init_repository, find_repo, get_head_commit, update_head
-from pit.objects import hash_object, read_object, build_tree, write_commit, parse_commit
+from pit.objects import (hash_object, read_object, build_tree, write_commit,
+                         parse_commit, get_tree_files)
 from pit.index import add_file, read_index
  
  
@@ -26,6 +27,8 @@ def main():
     sub.add_parser("commit").add_argument("-m", required=True)
  
     sub.add_parser("log")
+ 
+    sub.add_parser("status")
  
     args = parser.parse_args()
     if args.command is None:
@@ -78,6 +81,51 @@ def main():
             print(f"Author: {commit['author']}")
             print(f"\n    {commit['message']}\n")
             sha = commit.get("parent")
+ 
+    elif args.command == "status":
+        gitdir = find_repo()
+        worktree = Path.cwd()
+ 
+        head_sha = get_head_commit(gitdir)
+        head_files = {}
+        if head_sha:
+            _, commit_data = read_object(gitdir, head_sha)
+            commit = parse_commit(commit_data)
+            head_files = get_tree_files(gitdir, commit["tree"])
+ 
+        index = read_index(gitdir)
+ 
+        staged = []
+        for name, sha in index.items():
+            if name not in head_files:
+                staged.append(f"new file:   {name}")
+            elif head_files[name] != sha:
+                staged.append(f"modified:   {name}")
+        for name in head_files:
+            if name not in index:
+                staged.append(f"deleted:    {name}")
+ 
+        untracked = []
+        for f in sorted(worktree.iterdir()):
+            if f.name.startswith(".") or f.name == "__pycache__":
+                continue
+            if f.is_dir():
+                continue
+            if f.name not in index:
+                untracked.append(f.name)
+ 
+        if staged:
+            print("Changes to be committed:")
+            for s in staged:
+                print(f"        {s}")
+            print()
+        if untracked:
+            print("Untracked files:")
+            for u in untracked:
+                print(f"        {u}")
+            print()
+        if not staged and not untracked:
+            print("nothing to commit, working tree clean")
  
  
 if __name__ == "__main__":

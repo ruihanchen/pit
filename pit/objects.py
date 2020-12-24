@@ -1,7 +1,6 @@
 import hashlib
 import time
 import zlib
-from pathlib import Path
  
  
 def hash_object(data: bytes, obj_type="blob", write=False, gitdir=None):
@@ -24,6 +23,28 @@ def read_object(gitdir, sha):
     obj_type = raw[:nul].decode().split()[0]
     content = raw[nul + 1:]
     return obj_type, content
+ 
+ 
+def parse_tree(data):
+    entries = []
+    i = 0
+    while i < len(data):
+        space = data.index(b" ", i)
+        nul = data.index(b"\0", space)
+        mode = data[i:space].decode()
+        name = data[space + 1:nul].decode()
+        sha = data[nul + 1:nul + 21].hex()
+        entries.append((mode, name, sha))
+        i = nul + 21
+    return entries
+ 
+ 
+def get_tree_files(gitdir, tree_sha):
+    _, data = read_object(gitdir, tree_sha)
+    result = {}
+    for mode, name, sha in parse_tree(data):
+        result[name] = sha
+    return result
  
  
 def build_tree(gitdir, entries):
