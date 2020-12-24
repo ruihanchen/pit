@@ -39,18 +39,37 @@ def parse_tree(data):
     return entries
  
  
-def get_tree_files(gitdir, tree_sha):
+def get_tree_files(gitdir, tree_sha, prefix=""):
     _, data = read_object(gitdir, tree_sha)
     result = {}
     for mode, name, sha in parse_tree(data):
-        result[name] = sha
+        path = f"{prefix}/{name}" if prefix else name
+        if mode == "40000":
+            result.update(get_tree_files(gitdir, sha, path))
+        else:
+            result[path] = sha
     return result
  
  
 def build_tree(gitdir, entries):
-    data = b""
+    blobs = []
+    subtrees = {}
     for name, sha in entries:
+        if "/" in name:
+            top, rest = name.split("/", 1)
+            if top not in subtrees:
+                subtrees[top] = []
+            subtrees[top].append((rest, sha))
+        else:
+            blobs.append((name, sha))
+ 
+    data = b""
+    for name, sha in sorted(blobs):
         data += f"100644 {name}\0".encode() + bytes.fromhex(sha)
+    for dirname in sorted(subtrees):
+        subtree_sha = build_tree(gitdir, subtrees[dirname])
+        data += f"40000 {dirname}\0".encode() + bytes.fromhex(subtree_sha)
+ 
     return hash_object(data, obj_type="tree", write=True, gitdir=gitdir)
  
  
