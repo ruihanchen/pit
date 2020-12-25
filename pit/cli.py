@@ -106,13 +106,15 @@ def main():
                 staged.append(f"deleted:    {name}")
  
         untracked = []
-        for f in sorted(worktree.iterdir()):
-            if f.name.startswith(".") or f.name == "__pycache__":
-                continue
+        for f in sorted(worktree.rglob('*')):
             if f.is_dir():
                 continue
-            if f.name not in index:
-                untracked.append(f.name)
+            parts = f.relative_to(worktree).parts
+            if any(p.startswith('.') or p == '__pycache__' for p in parts):
+                continue
+            rel = '/'.join(parts)
+            if rel not in index:
+                untracked.append(rel)
  
         if staged:
             print("Changes to be committed:")
