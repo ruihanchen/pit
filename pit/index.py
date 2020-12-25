@@ -21,7 +21,7 @@ def read_index(gitdir):
         name_len = flags & 0xFFF
         name = data[i + 62:i + 62 + name_len].decode()
         entries[name] = sha
-        i += 62 + name_len + 1  # 62 fixed bytes + name + null terminator
+        i += (62 + name_len + 1 + 7) & ~7
  
     return entries
  
