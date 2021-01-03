@@ -27,7 +27,6 @@ def diff_lines(old, new):
             edits.append(('-', old[i-1]))
             i -= 1
     edits.reverse()
-    print(edits)
     return edits
  
  
