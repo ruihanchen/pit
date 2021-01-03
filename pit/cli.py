@@ -2,10 +2,12 @@ import argparse
 import sys
 from pathlib import Path
  
-from pit.repository import init_repository, find_repo, get_head_commit, update_head
+from pit.repository import (init_repository, find_repo, get_head_commit,
+                             update_head, list_branches, create_branch)
 from pit.objects import (hash_object, read_object, build_tree, write_commit,
                          parse_commit, get_tree_files)
-from pit.index import add_file, read_index
+from pit.index import add_file, read_index, write_index
+from pit.diff import format_diff
  
  
 def main():
@@ -29,6 +31,8 @@ def main():
     sub.add_parser("log")
  
     sub.add_parser("status")
+ 
+    sub.add_parser("diff")
  
     args = parser.parse_args()
     if args.command is None:
@@ -66,21 +70,28 @@ def main():
             raise SystemExit(0)
         tree_sha = build_tree(gitdir, entries.items())
         parent = get_head_commit(gitdir)
+        parents = [parent] if parent else []
         author = "Ruihan Chen <ruihanchen@berkeley.edu>"
-        sha = write_commit(gitdir, tree_sha, parent, args.m, author)
+        sha = write_commit(gitdir, tree_sha, parents, args.m, author)
         update_head(gitdir, sha)
         print(f"[{sha[:7]}] {args.m}")
  
     elif args.command == "log":
         gitdir = find_repo()
-        sha = get_head_commit(gitdir)
-        while sha:
+        seen = set()
+        queue = [get_head_commit(gitdir)]
+        while queue:
+            sha = queue.pop(0)
+            if not sha or sha in seen:
+                continue
+            seen.add(sha)
             _, data = read_object(gitdir, sha)
             commit = parse_commit(data)
             print(f"commit {sha}")
             print(f"Author: {commit['author']}")
             print(f"\n    {commit['message']}\n")
-            sha = commit.get("parent")
+            for p in commit.get("parent", []):
+                queue.append(p)
  
     elif args.command == "status":
         gitdir = find_repo()
@@ -128,6 +139,34 @@ def main():
             print()
         if not staged and not untracked:
             print("nothing to commit, working tree clean")
+ 
+    elif args.command == "diff":
+        gitdir = find_repo()
+        index = read_index(gitdir)
+ 
+        head_sha = get_head_commit(gitdir)
+        head_files = {}
+        if head_sha:
+            _, commit_data = read_object(gitdir, head_sha)
+            head_info = parse_commit(commit_data)
+            head_files = get_tree_files(gitdir, head_info["tree"])
+ 
+        for name, staged_sha in sorted(index.items()):
+            old_sha = head_files.get(name)
+            if old_sha == staged_sha:
+                continue
+ 
+            old_lines = []
+            if old_sha:
+                _, old_data = read_object(gitdir, old_sha)
+                old_lines = old_data.decode(errors='replace').splitlines()
+ 
+            _, new_data = read_object(gitdir, staged_sha)
+            new_lines = new_data.decode(errors='replace').splitlines()
+ 
+            result = format_diff(name, old_lines, new_lines)
+            if result:
+                print(result)
  
  
 if __name__ == "__main__":
