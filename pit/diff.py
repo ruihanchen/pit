@@ -1,33 +1,70 @@
-def lcs(a, b):
-    m, n = len(a), len(b)
-    dp = [[0] * (n + 1) for _ in range(m + 1)]
-    for i in range(1, m + 1):
-        for j in range(1, n + 1):
-            if a[i-1] == b[j-1]:
-                dp[i][j] = dp[i-1][j-1] + 1
-            else:
-                dp[i][j] = max(dp[i-1][j], dp[i][j-1])
-    return dp
+def _backtrack(old, new, trace, d):
+    x, y = len(old), len(new)
+    edits = []
+ 
+    for cur_d in range(d, 0, -1):
+        v = trace[cur_d]
+        k = x - y
+        # insertion came from k+1, deletion came from k-1
+        if k == -cur_d or (k != cur_d and v.get(k - 1, 0) < v.get(k + 1, 0)):
+            prev_k = k + 1
+        else:
+            prev_k = k - 1
+ 
+        prev_x = v.get(prev_k, 0)
+        prev_y = prev_x - prev_k
+ 
+        while x > prev_x and y > prev_y:
+            edits.append((' ', old[x - 1]))
+            x -= 1
+            y -= 1
+ 
+        if x > prev_x:
+            edits.append(('-', old[x - 1]))
+            x -= 1
+        else:
+            edits.append(('+', new[y - 1]))
+            y -= 1
+ 
+    while x > 0 or y > 0:
+        if x > 0 and y > 0 and old[x - 1] == new[y - 1]:
+            edits.append((' ', old[x - 1]))
+            x -= 1
+            y -= 1
+        elif x > 0:
+            edits.append(('-', old[x - 1]))
+            x -= 1
+        else:
+            edits.append(('+', new[y - 1]))
+            y -= 1
+ 
+    edits.reverse()
+    return edits
  
  
 def diff_lines(old, new):
-    table = lcs(old, new)
-    edits = []
-    i, j = len(old), len(new)
-    # backtrack to reconstruct edit sequence
-    while i > 0 or j > 0:
-        if i > 0 and j > 0 and old[i-1] == new[j-1]:
-            edits.append((' ', old[i-1]))
-            i -= 1
-            j -= 1
-        elif j > 0 and (i == 0 or table[i][j-1] >= table[i-1][j]):
-            edits.append(('+', new[j-1]))
-            j -= 1
-        else:
-            edits.append(('-', old[i-1]))
-            i -= 1
-    edits.reverse()
-    return edits
+    # Myers O(ND): LCS gave different output than git
+    # ref: https://blog.jcoglan.com/2017/02/12/the-myers-diff-algorithm-part-1/
+    m, n = len(old), len(new)
+    v = {1: 0}
+    trace = []
+ 
+    for d in range(m + n + 1):
+        trace.append(dict(v))
+        for k in range(-d, d + 1, 2):
+            if k == -d or (k != d and v.get(k - 1, 0) < v.get(k + 1, 0)):
+                x = v.get(k + 1, 0)
+            else:
+                x = v.get(k - 1, 0) + 1
+            y = x - k
+            while x < m and y < n and old[x] == new[y]:
+                x += 1
+                y += 1
+            v[k] = x
+            if x >= m and y >= n:
+                return _backtrack(old, new, trace, d)
+ 
+    return []
  
  
 def format_diff(path, old_lines, new_lines):
@@ -59,6 +96,7 @@ def format_diff(path, old_lines, new_lines):
         new_start = h_start - sum(1 for t, _ in before if t == '-') + 1
         old_count = sum(1 for t, _ in chunk if t != '+')
         new_count = sum(1 for t, _ in chunk if t != '-')
+        # git omits ",count" when count is 1
         old_range = str(old_start) if old_count == 1 else f"{old_start},{old_count}"
         new_range = str(new_start) if new_count == 1 else f"{new_start},{new_count}"
         out.append(f"@@ -{old_range} +{new_range} @@")
