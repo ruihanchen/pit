@@ -30,6 +30,7 @@ def find_repo(path=None):
  
 def get_head_ref(gitdir):
     head = (gitdir / "HEAD").read_text().strip()
+    # TODO: handle detached HEAD
     return head[5:]  # "ref: refs/heads/master"
  
  
@@ -44,3 +45,25 @@ def get_head_commit(gitdir):
 def update_head(gitdir, sha):
     ref = get_head_ref(gitdir)
     (gitdir / ref).write_text(sha + "\n")
+ 
+ 
+def list_branches(gitdir):
+    heads = gitdir / "refs" / "heads"
+    current = get_head_ref(gitdir).split("/")[-1]
+    branches = []
+    for f in sorted(heads.iterdir()):
+        prefix = "* " if f.name == current else "  "
+        branches.append(prefix + f.name)
+    return branches
+ 
+ 
+def create_branch(gitdir, name):
+    ref = gitdir / "refs" / "heads" / name
+    if ref.exists():
+        print(f"fatal: a branch named '{name}' already exists")
+        raise SystemExit(1)
+    sha = get_head_commit(gitdir)
+    if sha is None:
+        print("fatal: not a valid object name: 'HEAD'")
+        raise SystemExit(1)
+    ref.write_text(sha + "\n")

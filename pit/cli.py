@@ -34,6 +34,9 @@ def main():
  
     sub.add_parser("diff")
  
+    branch_p = sub.add_parser("branch")
+    branch_p.add_argument("name", nargs="?")
+ 
     args = parser.parse_args()
     if args.command is None:
         parser.print_help()
@@ -167,6 +170,14 @@ def main():
             result = format_diff(name, old_lines, new_lines)
             if result:
                 print(result)
+ 
+    elif args.command == "branch":
+        gitdir = find_repo()
+        if args.name:
+            create_branch(gitdir, args.name)
+        else:
+            for b in list_branches(gitdir):
+                print(b)
  
  
 if __name__ == "__main__":
