@@ -48,3 +48,32 @@ def test_index_readable_by_git():
             capture_output=True, text=True
         )
         assert "hello.txt" in result.stdout
+ 
+ 
+def test_diff_output_matches_git():
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(["pit", "init"], cwd=d, check=True)
+ 
+        with open(os.path.join(d, "hello.txt"), "wb") as f:
+            f.write(b"line1\nline2\nline3\n")
+        subprocess.run(["pit", "add", "hello.txt"], cwd=d, check=True)
+        subprocess.run(["pit", "commit", "-m", "initial"], cwd=d, check=True)
+ 
+        with open(os.path.join(d, "hello.txt"), "wb") as f:
+            f.write(b"line1\nmodified\nline3\n")
+        subprocess.run(["pit", "add", "hello.txt"], cwd=d, check=True)
+ 
+        pit_out = subprocess.run(
+            ["pit", "diff"], cwd=d, capture_output=True, text=True
+        ).stdout
+ 
+        git_out = subprocess.run(
+            ["git", "diff", "--cached"], cwd=d, capture_output=True, text=True
+        ).stdout
+ 
+        # git adds "diff --git" and "index" header lines that pit doesn't output
+        git_unified = "\n".join(
+            l for l in git_out.splitlines()
+            if not l.startswith("diff ") and not l.startswith("index ")
+        )
+        assert pit_out.strip() == git_unified.strip()
