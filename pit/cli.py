@@ -37,6 +37,9 @@ def main():
     branch_p = sub.add_parser("branch")
     branch_p.add_argument("name", nargs="?")
  
+    co = sub.add_parser("checkout")
+    co.add_argument("branch")
+ 
     args = parser.parse_args()
     if args.command is None:
         parser.print_help()
@@ -178,6 +181,29 @@ def main():
         else:
             for b in list_branches(gitdir):
                 print(b)
+ 
+    elif args.command == "checkout":
+        gitdir = find_repo()
+        worktree = Path.cwd()
+ 
+        ref = gitdir / "refs" / "heads" / args.branch
+        if not ref.exists():
+            print(f"fatal: '{args.branch}' did not match any branch")
+            raise SystemExit(1)
+ 
+        target_sha = ref.read_text().strip()
+        _, commit_data = read_object(gitdir, target_sha)
+        target = parse_commit(commit_data)
+        tree_files = get_tree_files(gitdir, target["tree"])
+ 
+        for path, sha in tree_files.items():
+            _, data = read_object(gitdir, sha)
+            full = worktree / path
+            full.parent.mkdir(parents=True, exist_ok=True)
+            full.write_bytes(data)
+ 
+        (gitdir / "HEAD").write_text(f"ref: refs/heads/{args.branch}\n")
+        print(f"Switched to branch '{args.branch}'")
  
  
 if __name__ == "__main__":
