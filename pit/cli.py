@@ -202,6 +202,7 @@ def main():
             full.parent.mkdir(parents=True, exist_ok=True)
             full.write_bytes(data)
  
+        write_index(gitdir, tree_files)
         (gitdir / "HEAD").write_text(f"ref: refs/heads/{args.branch}\n")
         print(f"Switched to branch '{args.branch}'")
  
