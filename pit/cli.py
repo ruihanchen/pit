@@ -40,6 +40,9 @@ def main():
     co = sub.add_parser("checkout")
     co.add_argument("branch")
  
+    merge_p = sub.add_parser("merge")
+    merge_p.add_argument("branch")
+ 
     args = parser.parse_args()
     if args.command is None:
         parser.print_help()
@@ -205,6 +208,40 @@ def main():
         write_index(gitdir, tree_files)
         (gitdir / "HEAD").write_text(f"ref: refs/heads/{args.branch}\n")
         print(f"Switched to branch '{args.branch}'")
+ 
+    elif args.command == "merge":
+        gitdir = find_repo()
+        worktree = Path.cwd()
+ 
+        head_sha = get_head_commit(gitdir)
+        ref = gitdir / "refs" / "heads" / args.branch
+        if not ref.exists():
+            print(f"fatal: '{args.branch}' is not a branch")
+            raise SystemExit(1)
+ 
+        target_sha = ref.read_text().strip()
+        if target_sha == head_sha:
+            print("Already up to date.")
+            raise SystemExit(0)
+ 
+        _, commit_data = read_object(gitdir, target_sha)
+        target_commit = parse_commit(commit_data)
+ 
+        # check if this is a fast-forward: head is a direct parent of target
+        if head_sha not in target_commit.get("parent", []):
+            print("not a fast-forward, non-ff merge not supported yet")
+            raise SystemExit(1)
+ 
+        tree_files = get_tree_files(gitdir, target_commit["tree"])
+        for path, sha in tree_files.items():
+            _, data = read_object(gitdir, sha)
+            full = worktree / path
+            full.parent.mkdir(parents=True, exist_ok=True)
+            full.write_bytes(data)
+ 
+        write_index(gitdir, tree_files)
+        update_head(gitdir, target_sha)
+        print(f"Fast-forward")
  
  
 if __name__ == "__main__":
