@@ -227,8 +227,23 @@ def main():
         _, commit_data = read_object(gitdir, target_sha)
         target_commit = parse_commit(commit_data)
  
-        # check if this is a fast-forward: head is a direct parent of target
-        if head_sha not in target_commit.get("parent", []):
+        # need to walk ancestors, not just check direct parent
+        visited = set()
+        queue = [target_sha]
+        is_ff = False
+        while queue:
+            sha = queue.pop(0)
+            if sha in visited:
+                continue
+            visited.add(sha)
+            if sha == head_sha:
+                is_ff = True
+                break
+            _, data = read_object(gitdir, sha)
+            c = parse_commit(data)
+            queue.extend(c.get("parent", []))
+ 
+        if not is_ff:
             print("not a fast-forward, non-ff merge not supported yet")
             raise SystemExit(1)
  
