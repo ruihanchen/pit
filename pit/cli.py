@@ -256,6 +256,9 @@ def main():
             print("Fast-forward")
         else:
             base_sha = find_lca(gitdir, head_sha, target_sha)
+            if base_sha is None:
+                print("fatal: refusing to merge unrelated histories")
+                raise SystemExit(1)
  
             _, head_data = read_object(gitdir, head_sha)
             head_commit = parse_commit(head_data)
