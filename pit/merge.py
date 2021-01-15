@@ -1,4 +1,4 @@
-from pit.objects import read_object, parse_commit, get_tree_files
+from pit.objects import read_object, parse_commit, get_tree_files, hash_object
  
  
 def find_lca(gitdir, sha1, sha2):
@@ -31,8 +31,9 @@ def find_lca(gitdir, sha1, sha2):
  
  
 def merge_trees(gitdir, base_files, our_files, their_files):
-    """Merge three trees, return dict of path -> sha for the result."""
+    """Merge three trees, return (merged dict, list of conflicting paths)."""
     merged = {}
+    conflicts = []
     all_paths = set(base_files) | set(our_files) | set(their_files)
  
     for path in sorted(all_paths):
@@ -41,20 +42,27 @@ def merge_trees(gitdir, base_files, our_files, their_files):
         theirs = their_files.get(path)
  
         if ours == theirs:
-            # both sides agree (or both deleted)
             if ours is not None:
                 merged[path] = ours
         elif base == ours:
-            # only their side changed
             if theirs is not None:
                 merged[path] = theirs
         elif base == theirs:
-            # only our side changed
             if ours is not None:
                 merged[path] = ours
         else:
-            # both changed: take ours for now
-            if ours is not None:
-                merged[path] = ours
+            # write conflict markers into a new blob
+            _, ours_data = read_object(gitdir, ours)
+            _, theirs_data = read_object(gitdir, theirs)
+            marker = (
+                b"<<<<<<< ours\n" +
+                ours_data +
+                b"=======\n" +
+                theirs_data +
+                b">>>>>>> theirs\n"
+            )
+            sha = hash_object(marker, write=True, gitdir=gitdir)
+            merged[path] = sha
+            conflicts.append(path)
  
-    return merged
+    return merged, conflicts

@@ -272,7 +272,8 @@ def main():
             our_files = get_tree_files(gitdir, head_commit["tree"])
             their_files = get_tree_files(gitdir, target_commit["tree"])
  
-            merged = merge_trees(gitdir, base_files, our_files, their_files)
+            merged, conflicts = merge_trees(gitdir, base_files, our_files,
+                                            their_files)
  
             for path, sha in merged.items():
                 _, data = read_object(gitdir, sha)
@@ -280,11 +281,18 @@ def main():
                 full.parent.mkdir(parents=True, exist_ok=True)
                 full.write_bytes(data)
  
+            write_index(gitdir, merged)
+ 
+            if conflicts:
+                for path in conflicts:
+                    print(f"CONFLICT (content): Merge conflict in {path}")
+                print("Automatic merge failed; fix conflicts and then commit.")
+                raise SystemExit(1)
+ 
             tree_sha = build_tree(gitdir, merged.items())
             author = "Ruihan Chen <ruihanchen@berkeley.edu>"
             sha = write_commit(gitdir, tree_sha, [head_sha, target_sha],
                                f"Merge branch '{args.branch}'", author)
-            write_index(gitdir, merged)
             update_head(gitdir, sha)
             print(f"[{sha[:7]}] Merge branch '{args.branch}'")
  
