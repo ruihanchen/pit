@@ -8,6 +8,7 @@ from pit.objects import (hash_object, read_object, build_tree, write_commit,
                          parse_commit, get_tree_files)
 from pit.index import add_file, read_index, write_index
 from pit.diff import format_diff
+from pit.merge import find_lca, merge_trees
  
  
 def main():
@@ -224,10 +225,10 @@ def main():
             print("Already up to date.")
             raise SystemExit(0)
  
-        _, commit_data = read_object(gitdir, target_sha)
-        target_commit = parse_commit(commit_data)
+        _, target_data = read_object(gitdir, target_sha)
+        target_commit = parse_commit(target_data)
  
-        # need to walk ancestors, not just check direct parent
+        # check if fast-forward: head is an ancestor of target
         visited = set()
         queue = [target_sha]
         is_ff = False
@@ -243,20 +244,46 @@ def main():
             c = parse_commit(data)
             queue.extend(c.get("parent", []))
  
-        if not is_ff:
-            print("not a fast-forward, non-ff merge not supported yet")
-            raise SystemExit(1)
+        if is_ff:
+            tree_files = get_tree_files(gitdir, target_commit["tree"])
+            for path, sha in tree_files.items():
+                _, data = read_object(gitdir, sha)
+                full = worktree / path
+                full.parent.mkdir(parents=True, exist_ok=True)
+                full.write_bytes(data)
+            write_index(gitdir, tree_files)
+            update_head(gitdir, target_sha)
+            print("Fast-forward")
+        else:
+            base_sha = find_lca(gitdir, head_sha, target_sha)
  
-        tree_files = get_tree_files(gitdir, target_commit["tree"])
-        for path, sha in tree_files.items():
-            _, data = read_object(gitdir, sha)
-            full = worktree / path
-            full.parent.mkdir(parents=True, exist_ok=True)
-            full.write_bytes(data)
+            _, head_data = read_object(gitdir, head_sha)
+            head_commit = parse_commit(head_data)
  
-        write_index(gitdir, tree_files)
-        update_head(gitdir, target_sha)
-        print(f"Fast-forward")
+            base_files = {}
+            if base_sha:
+                _, base_data = read_object(gitdir, base_sha)
+                base_commit = parse_commit(base_data)
+                base_files = get_tree_files(gitdir, base_commit["tree"])
+ 
+            our_files = get_tree_files(gitdir, head_commit["tree"])
+            their_files = get_tree_files(gitdir, target_commit["tree"])
+ 
+            merged = merge_trees(gitdir, base_files, our_files, their_files)
+ 
+            for path, sha in merged.items():
+                _, data = read_object(gitdir, sha)
+                full = worktree / path
+                full.parent.mkdir(parents=True, exist_ok=True)
+                full.write_bytes(data)
+ 
+            tree_sha = build_tree(gitdir, merged.items())
+            author = "Ruihan Chen <ruihanchen@berkeley.edu>"
+            sha = write_commit(gitdir, tree_sha, [head_sha, target_sha],
+                               f"Merge branch '{args.branch}'", author)
+            write_index(gitdir, merged)
+            update_head(gitdir, sha)
+            print(f"[{sha[:7]}] Merge branch '{args.branch}'")
  
  
 if __name__ == "__main__":
