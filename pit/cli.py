@@ -200,6 +200,17 @@ def main():
         target = parse_commit(commit_data)
         tree_files = get_tree_files(gitdir, target["tree"])
  
+        # remove files from current branch that aren't in the target
+        cur_sha = get_head_commit(gitdir)
+        if cur_sha:
+            _, cur_data = read_object(gitdir, cur_sha)
+            cur_files = get_tree_files(gitdir, parse_commit(cur_data)["tree"])
+            for path in cur_files:
+                if path not in tree_files:
+                    f = worktree / path
+                    if f.exists():
+                        f.unlink()
+ 
         for path, sha in tree_files.items():
             _, data = read_object(gitdir, sha)
             full = worktree / path
