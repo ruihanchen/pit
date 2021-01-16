@@ -73,11 +73,11 @@ def build_tree(gitdir, entries):
     return hash_object(data, obj_type="tree", write=True, gitdir=gitdir)
  
  
-def write_commit(gitdir, tree_sha, parent, message, author):
+def write_commit(gitdir, tree_sha, parents, message, author):
     timestamp = int(time.time())
     lines = [f"tree {tree_sha}"]
-    if parent:
-        lines.append(f"parent {parent}")
+    for p in parents:
+        lines.append(f"parent {p}")
     lines.append(f"author {author} {timestamp} +0000")
     lines.append(f"committer {author} {timestamp} +0000")
     lines.append("")
@@ -92,7 +92,10 @@ def parse_commit(data):
     i = 0
     while i < len(lines) and lines[i]:
         key, value = lines[i].split(" ", 1)
-        info[key] = value
+        if key == "parent":
+            info.setdefault("parent", []).append(value) # was info[key] = value, broke on merges
+        else:
+            info[key] = value
         i += 1
     # blank line separates headers from body
     info["message"] = "\n".join(lines[i + 1:]).strip()
