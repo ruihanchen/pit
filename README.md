@@ -1,5 +1,7 @@
 # pit
- 
+
+[![CI](https://github.com/ruihanchen/pit/actions/workflows/ci.yml/badge.svg)](https://github.com/ruihanchen/pit/actions/workflows/ci.yml)
+
 A git-compatible version control system written in Python 3. I built this after
 reading chapter 10 of Pro Git to see how much of git I could actually implement
 from scratch. It's similar in spirit to Gitlet (the CS61B project) but targets
