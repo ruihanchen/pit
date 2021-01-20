@@ -36,6 +36,7 @@ pit status
 pit diff
 pit branch [name]
 pit checkout <branch>
+pit merge <branch>
 ```
  
 Also supports the plumbing commands `pit hash-object [-w] <file>` and
@@ -49,8 +50,28 @@ output. SHA-1 hashes match git exactly.
  
 ## Known limitations
  
-- no merge yet
 - no remote support (no push/pull/clone)
 - no `pit rm` -- to untrack a file you have to manually edit the index
 - checkout only accepts branch names, not commit SHAs (no detached HEAD)
 - pit has to be run from the repo root since it doesn't search parent directories
+- merge conflict resolution is manual: pit writes the conflict markers but
+  doesn't track the mid-merge state, so you resolve the files and commit yourself
+## Design notes
+ 
+**Index.** Getting the binary index format right was probably where I spent the
+most unexpected time. The format has 8-byte alignment padding after each entry
+and there's no error when you get it wrong -- git just silently reads a garbage
+index. I spent a while using hexdump to compare my output byte-by-byte against a
+real git index before it clicked.
+ 
+**Diff.** I started with LCS since that's the standard algorithm from CS170, but
+the output kept not matching `git diff --cached` even on simple three-line files.
+Turns out git uses the Myers algorithm instead. James Coglan has a good series of
+blog posts walking through the O(ND) paper that made it pretty clear
+(https://blog.jcoglan.com/2017/02/12/the-myers-diff-algorithm-part-1/). The
+forward pass wasn't too bad to implement; the backtracking step took me longer.
+ 
+**Merge.** Three-way merge with BFS to find the merge base. Works fine for
+normal branching but won't give the right answer for diamond-shaped histories
+where two branches both descend from a common merge. Real git handles that case
+with a more involved algorithm but it didn't seem worth implementing here.
