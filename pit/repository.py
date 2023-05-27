@@ -18,14 +18,13 @@ def init_repository(path):
  
  
 def find_repo(path=None):
-    # only checks cwd, doesn't walk up like real git does
     if path is None:
         path = Path.cwd()
-    gitdir = path / ".git"
-    if not gitdir.is_dir():
-        print("fatal: not a pit repository")
-        raise SystemExit(1)
-    return gitdir
+    for candidate in [path, *path.parents]:
+        if (candidate / ".git").is_dir():
+            return candidate / ".git"
+    print("fatal: not a pit repository")
+    raise SystemExit(1)
  
  
 def get_head_ref(gitdir):
