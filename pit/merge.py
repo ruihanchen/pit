@@ -51,18 +51,25 @@ def merge_trees(gitdir, base_files, our_files, their_files):
             if ours is not None:
                 merged[path] = ours
         else:
-            # write conflict markers into a new blob
-            _, ours_data = read_object(gitdir, ours)
-            _, theirs_data = read_object(gitdir, theirs)
-            marker = (
-                b"<<<<<<< ours\n" +
-                ours_data +
-                b"=======\n" +
-                theirs_data +
-                b">>>>>>> theirs\n"
-            )
-            sha = hash_object(marker, write=True, gitdir=gitdir)
-            merged[path] = sha
-            conflicts.append(path)
+            if ours is None or theirs is None:
+                # one side deleted, other modified(take whichever exists)
+                if ours is not None:
+                    merged[path] = ours
+                elif theirs is not None:
+                    merged[path] = theirs
+            else:
+                # write conflict markers into a new blob
+                _, ours_data = read_object(gitdir, ours)
+                _, theirs_data = read_object(gitdir, theirs)
+                marker = (
+                    b"<<<<<<< ours\n" +
+                    ours_data +
+                    b"=======\n" +
+                    theirs_data +
+                    b">>>>>>> theirs\n"
+                )
+                sha = hash_object(marker, write=True, gitdir=gitdir)
+                merged[path] = sha
+                conflicts.append(path)
  
     return merged, conflicts
