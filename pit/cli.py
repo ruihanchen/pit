@@ -1,3 +1,5 @@
+from __future__ import annotations
+ 
 import argparse
 import sys
 from pathlib import Path
@@ -11,7 +13,7 @@ from pit.diff import format_diff
 from pit.merge import find_lca, merge_trees
  
  
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(prog="pit")
     sub = parser.add_subparsers(dest="command")
  
@@ -88,7 +90,7 @@ def main():
  
     elif args.command == "log":
         gitdir = find_repo()
-        seen = set()
+        seen: set[str] = set()
         queue = [get_head_commit(gitdir)]
         while queue:
             sha = queue.pop(0)
@@ -108,7 +110,7 @@ def main():
         worktree = Path.cwd()
  
         head_sha = get_head_commit(gitdir)
-        head_files = {}
+        head_files: dict[str, str] = {}
         if head_sha:
             _, commit_data = read_object(gitdir, head_sha)
             commit = parse_commit(commit_data)
@@ -155,7 +157,7 @@ def main():
         index = read_index(gitdir)
  
         head_sha = get_head_commit(gitdir)
-        head_files = {}
+        head_files: dict[str, str] = {}
         if head_sha:
             _, commit_data = read_object(gitdir, head_sha)
             head_info = parse_commit(commit_data)
@@ -166,7 +168,7 @@ def main():
             if old_sha == staged_sha:
                 continue
  
-            old_lines = []
+            old_lines: list[str] = []
             if old_sha:
                 _, old_data = read_object(gitdir, old_sha)
                 old_lines = old_data.decode(errors='replace').splitlines()
@@ -200,7 +202,6 @@ def main():
         target = parse_commit(commit_data)
         tree_files = get_tree_files(gitdir, target["tree"])
  
-        # remove files from current branch that aren't in the target
         cur_sha = get_head_commit(gitdir)
         if cur_sha:
             _, cur_data = read_object(gitdir, cur_sha)
@@ -239,8 +240,7 @@ def main():
         _, target_data = read_object(gitdir, target_sha)
         target_commit = parse_commit(target_data)
  
-        # check if fast-forward: head is an ancestor of target
-        visited = set()
+        visited: set[str] = set()
         queue = [target_sha]
         is_ff = False
         while queue:
@@ -274,7 +274,7 @@ def main():
             _, head_data = read_object(gitdir, head_sha)
             head_commit = parse_commit(head_data)
  
-            base_files = {}
+            base_files: dict[str, str] = {}
             if base_sha:
                 _, base_data = read_object(gitdir, base_sha)
                 base_commit = parse_commit(base_data)

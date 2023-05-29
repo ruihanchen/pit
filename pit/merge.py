@@ -1,9 +1,14 @@
+from __future__ import annotations
+ 
+from pathlib import Path
+from typing import Optional
+ 
 from pit.objects import read_object, parse_commit, get_tree_files, hash_object
  
  
-def find_lca(gitdir, sha1, sha2):
+def find_lca(gitdir: Path, sha1: str, sha2: str) -> Optional[str]:
     # works for simple topologies; doesn't handle diamond merges correctly
-    ancestors = set()
+    ancestors: set[str] = set()
     queue = [sha1]
     while queue:
         sha = queue.pop(0)
@@ -15,7 +20,7 @@ def find_lca(gitdir, sha1, sha2):
         queue.extend(c.get("parent", []))
  
     queue = [sha2]
-    visited = set()
+    visited: set[str] = set()
     while queue:
         sha = queue.pop(0)
         if sha in visited:
@@ -30,10 +35,10 @@ def find_lca(gitdir, sha1, sha2):
     return None
  
  
-def merge_trees(gitdir, base_files, our_files, their_files):
-    """Merge three trees, return (merged dict, list of conflicting paths)."""
-    merged = {}
-    conflicts = []
+def merge_trees(gitdir: Path, base_files: dict[str, str], our_files: dict[str, str],
+                their_files: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    merged: dict[str, str] = {}
+    conflicts: list[str] = []
     all_paths = set(base_files) | set(our_files) | set(their_files)
  
     for path in sorted(all_paths):
@@ -52,13 +57,12 @@ def merge_trees(gitdir, base_files, our_files, their_files):
                 merged[path] = ours
         else:
             if ours is None or theirs is None:
-                # one side deleted, other modified(take whichever exists)
+                # delete/modify conflict, keep the non-deleted version
                 if ours is not None:
                     merged[path] = ours
                 elif theirs is not None:
                     merged[path] = theirs
             else:
-                # write conflict markers into a new blob
                 _, ours_data = read_object(gitdir, ours)
                 _, theirs_data = read_object(gitdir, theirs)
                 marker = (

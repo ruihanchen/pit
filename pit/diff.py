@@ -1,6 +1,10 @@
-def _backtrack(old, new, trace, d):
+from __future__ import annotations
+ 
+ 
+def _backtrack(old: list[str], new: list[str],
+               trace: list[dict[int, int]], d: int) -> list[tuple[str, str]]:
     x, y = len(old), len(new)
-    edits = []
+    edits: list[tuple[str, str]] = []
  
     for cur_d in range(d, 0, -1):
         v = trace[cur_d]
@@ -42,12 +46,12 @@ def _backtrack(old, new, trace, d):
     return edits
  
  
-def diff_lines(old, new):
+def diff_lines(old: list[str], new: list[str]) -> list[tuple[str, str]]:
     # Myers O(ND): LCS gave different output than git
     # ref: https://blog.jcoglan.com/2017/02/12/the-myers-diff-algorithm-part-1/
     m, n = len(old), len(new)
-    v = {1: 0}
-    trace = []
+    v: dict[int, int] = {1: 0}
+    trace: list[dict[int, int]] = []
  
     for d in range(m + n + 1):
         trace.append(dict(v))
@@ -67,7 +71,7 @@ def diff_lines(old, new):
     return []
  
  
-def format_diff(path, old_lines, new_lines):
+def format_diff(path: str, old_lines: list[str], new_lines: list[str]) -> str:
     edits = diff_lines(old_lines, new_lines)
     if all(tag == ' ' for tag, _ in edits):
         return ""
