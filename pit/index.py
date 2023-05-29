@@ -13,7 +13,11 @@ def read_index(gitdir: Path) -> dict[str, str]:
         return {}
  
     data = path.read_bytes()
-    _, _, count = struct.unpack(">4sII", data[:12])
+    magic, _, count = struct.unpack(">4sII", data[:12])
+    if magic != b"DIRC":
+        raise ValueError(f"not a git index file: bad magic {magic!r}")
+    if hashlib.sha1(data[:-20]).digest() != data[-20:]:
+        raise ValueError("index checksum mismatch -- file may be corrupt")
  
     entries: dict[str, str] = {}
     i = 12
