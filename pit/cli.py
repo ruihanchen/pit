@@ -2,6 +2,7 @@ from __future__ import annotations
  
 import argparse
 import sys
+from collections import deque
 from pathlib import Path
  
 from pit.repository import (init_repository, find_repo, get_head_commit,
@@ -91,9 +92,9 @@ def main() -> None:
     elif args.command == "log":
         gitdir = find_repo()
         seen: set[str] = set()
-        queue = [get_head_commit(gitdir)]
+        queue: deque[str | None] = deque([get_head_commit(gitdir)])
         while queue:
-            sha = queue.pop(0)
+            sha = queue.popleft()
             if not sha or sha in seen:
                 continue
             seen.add(sha)
@@ -241,10 +242,10 @@ def main() -> None:
         target_commit = parse_commit(target_data)
  
         visited: set[str] = set()
-        queue = [target_sha]
+        queue: deque[str] = deque([target_sha])
         is_ff = False
         while queue:
-            sha = queue.pop(0)
+            sha = queue.popleft()
             if sha in visited:
                 continue
             visited.add(sha)

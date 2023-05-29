@@ -1,5 +1,6 @@
 from __future__ import annotations
  
+from collections import deque
 from pathlib import Path
 from typing import Optional
  
@@ -9,9 +10,9 @@ from pit.objects import read_object, parse_commit, get_tree_files, hash_object
 def find_lca(gitdir: Path, sha1: str, sha2: str) -> Optional[str]:
     # works for simple topologies; doesn't handle diamond merges correctly
     ancestors: set[str] = set()
-    queue = [sha1]
+    queue: deque[str] = deque([sha1])
     while queue:
-        sha = queue.pop(0)
+        sha = queue.popleft()
         if sha in ancestors:
             continue
         ancestors.add(sha)
@@ -19,10 +20,10 @@ def find_lca(gitdir: Path, sha1: str, sha2: str) -> Optional[str]:
         c = parse_commit(data)
         queue.extend(c.get("parent", []))
  
-    queue = [sha2]
+    queue = deque([sha2])
     visited: set[str] = set()
     while queue:
-        sha = queue.pop(0)
+        sha = queue.popleft()
         if sha in visited:
             continue
         visited.add(sha)
