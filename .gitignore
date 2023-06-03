@@ -6,3 +6,4 @@ build/
 .eggs/
 venv/
 .pytest_cache/
+.hypothesis/
