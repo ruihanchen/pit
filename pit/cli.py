@@ -21,10 +21,10 @@ def cmd_init(path: Path) -> None:
     print(f"initialized empty pit repository in {gitdir}")
  
  
-def cmd_hash_object(filepath: str, write: bool, gitdir: Path | None = None) -> None:
+def cmd_hash_object(filepath: str, write: bool) -> None:
     data = Path(filepath).read_bytes()
     if write:
-        sha = hash_object(data, write=True, gitdir=gitdir or find_repo())
+        sha = hash_object(data, write=True, gitdir=find_repo())
     else:
         sha = hash_object(data)
     print(sha)
@@ -185,6 +185,9 @@ def cmd_checkout(gitdir: Path, worktree: Path, branch: str) -> None:
  
 def cmd_merge(gitdir: Path, worktree: Path, branch: str) -> None:
     head_sha = get_head_commit(gitdir)
+    if head_sha is None:
+        print("fatal: no commits yet; nothing to merge into")
+        raise SystemExit(1)
     ref = gitdir / "refs" / "heads" / branch
     if not ref.exists():
         print(f"fatal: '{branch}' is not a branch")
